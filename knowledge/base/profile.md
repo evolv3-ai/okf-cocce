@@ -1,7 +1,7 @@
 ---
 type: Domain Profile
 title: COCCE Domain Profile
-description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, one safety rule and the questions an agent answers before it acts.
+description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, two safety rules and the questions an agent answers before it acts.
 tags: [profile, taxonomy, cocce]
 status: draft
 extends: []
@@ -16,6 +16,7 @@ types:
       default_actions: { type: list, of: string, level: warn, note: The actions normally meaningful in the category }
       default_event_types: { type: list, of: string, level: warn, note: The event types normally logged in the category }
       policies: { type: list, of: path, level: warn, note: The policies that apply to the whole category }
+      external_mappings: { type: map, keys: { unified: { type: string, note: "The Unified.to identifier it corresponds to" } }, level: warn, note: "The identifier of the same thing in another taxonomy; a bundle may name other keys" }
   ObjectType:
     directory: /base/objects/
     description: A class of thing an agent reads, changes, creates, invokes or observes
@@ -28,6 +29,9 @@ types:
       integrations: { type: list, of: string, level: warn, note: The integration identifiers that serve the object type }
       schema_ref: { type: string, level: warn, note: "The canonical schema of the object type, as a URI or a path" }
       policies: { type: list, of: path, level: warn, note: The policies that apply to the object type }
+      states: { type: list, of: string, level: warn, note: "The states an object of this type can be in, lower snake case" }
+      holds_secrets: { type: boolean, level: warn, note: Whether objects of this type carry secret material }
+      external_mappings: { type: map, keys: { unified: { type: string, note: "The Unified.to identifier it corresponds to" } }, level: warn, note: "The identifier of the same thing in another taxonomy; a bundle may name other keys" }
   Object:
     directory: /base/objects/
     description: One specific thing of an object type
@@ -40,6 +44,7 @@ types:
       connections: { type: list, of: string, level: warn, note: The connection identifiers that reach the object }
       capabilities: { type: list, of: string, level: warn, note: The capability identifiers that apply to the object }
       owner: { type: string, level: warn, note: "Who answers for the object: a team or a person" }
+      is_secret: { type: boolean, level: warn, note: "Whether the object is itself a secret; the concept then holds a reference, never the value" }
       operational_status: { type: enum, values: [proposed, active, available, restricted, deprecated, blocked, unknown], level: warn, note: "Whether the object can be used now; the draft's status" }
   Capability:
     directory: /base/capabilities/
@@ -60,6 +65,9 @@ types:
       input_contract: { type: string, level: warn, note: "The schema of its inputs, as a URI or a path" }
       output_contract: { type: string, level: warn, note: "The schema of its outputs, as a URI or a path" }
       policies: { type: list, of: path, level: warn, note: The policies that govern it }
+      valid_in_states: { type: list, of: string, level: warn, note: "The states of the object in which the action may be performed; absent means any" }
+      incurs_cost: { type: enum, values: [true, false, unknown], level: warn, note: Whether performing it spends money }
+      external_mappings: { type: map, keys: { unified: { type: string, note: "The Unified.to identifier it corresponds to" } }, level: warn, note: "The identifier of the same thing in another taxonomy; a bundle may name other keys" }
   Integration:
     directory: /base/integrations/
     description: A provider, tool or runtime that can serve capabilities, apart from any credential
@@ -70,6 +78,7 @@ types:
       objects: { type: list, of: string, level: warn, note: The object type identifiers it serves }
       capabilities: { type: list, of: string, level: warn, note: The capability identifiers it supports }
       docs: { type: path, level: warn, note: The concept that documents the integration }
+      external_mappings: { type: map, keys: { unified: { type: string, note: "The Unified.to identifier it corresponds to" } }, level: warn, note: "The identifier of the same thing in another taxonomy; a bundle may name other keys" }
       operational_status: { type: enum, values: [proposed, active, available, restricted, deprecated, blocked, unknown], level: warn, note: "Whether the integration can be used now; the draft's status" }
   Connection:
     directory: /base/connections/
@@ -80,15 +89,17 @@ types:
       integration_type: { type: string, required: true, note: The integration it connects to }
       categories: { type: list, of: string, required: true, note: The categories it may act in }
       permissions: { type: list, of: string, required: true, note: The capability identifiers it grants }
-      environment: { type: string, level: warn, note: "The environment it reaches, such as local or production" }
+      environment: { type: string, level: warn, note: "The environment it reaches: usually local, development, preview or production" }
       principal: { type: string, level: warn, note: The role or actor scope it acts as }
       connection_kind: { type: enum, values: [external_api, local_cli, mcp_server, service_account, human_approval, local_runtime, filesystem, container, ci_runner, unknown], level: warn, note: What kind of binding it is }
       auth_model: { type: string, level: warn, note: "How it authenticates, such as token_ref or workspace_authorization" }
       secret_refs: { type: map, keys: { token: { type: string, note: A reference to the token } }, level: warn, note: "References to secrets by name, never their values; a connection may name other keys" }
+      secrets_manager: { type: string, level: warn, note: "The integration that keeps the connection's secrets; each value of secret_refs is a key in it" }
       operational_status: { type: enum, values: [proposed, active, available, restricted, deprecated, blocked, unknown], level: warn, note: "Whether the connection can be used now; the draft's status" }
       health: { type: enum, values: [healthy, degraded, unhealthy, unknown, paused, revoked], level: warn, note: The result of its last health check }
       last_healthy_at: { type: datetime, level: warn, note: When it was last seen healthy }
       last_unhealthy_at: { type: datetime, level: warn, note: When it was last seen unhealthy }
+      last_unhealthy_code: { type: string, level: warn, note: Why it was last unhealthy }
       requires_approval_for: { type: list, of: string, level: warn, note: The capability identifiers that need approval on this connection }
       policies: { type: list, of: path, level: warn, note: The policies that govern it }
   Event:
@@ -130,18 +141,21 @@ fixed: {}
 by_type: {}
 rules:
   - { name: mutating-capability-states-access-and-approval, when: { type: Capability, mutates_state: true }, require: [access, requires_approval], level: warn }
+  - { name: costly-capability-states-approval, when: { type: Capability, incurs_cost: true }, require: [requires_approval], level: warn }
 validator: []
 questions:
   - { question: "What category is this task in?", field: Capability.category }
   - { question: "What object type is being touched?", field: Capability.object_type }
   - { question: "What kind of access does the action need?", field: Capability.access }
   - { question: "Must someone approve the action first?", field: Capability.requires_approval }
+  - { question: "Does the action spend money?", field: Capability.incurs_cost }
   - { question: "Which capabilities does each connection grant?", field: Connection.permissions }
   - { question: "What evidence must be logged for the action?", field: Capability.required_events }
 aliases: {}
-generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T20:55:31Z }
+generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T22:50:00Z }
 sources:
   - { id: dec-0001, resource: /base/decisions/DEC-0001-cocce-as-a-domain-profile.md, title: "DEC-0001: COCCE is a Domain Profile on the knowledge/3.0 standard" }
+  - { id: dec-0002, resource: /base/decisions/DEC-0002-follow-unified-api-drift.md, title: "DEC-0002: COCCE follows Unified.to's November 2026 API" }
   - { id: cocce-spec, resource: https://github.com/evolv3-ai/okf-cocce/blob/main/spec/cocce.md, title: "COCCE v0.1" }
   - { id: domain-profile, resource: https://github.com/jisequilla/j3r3-okf-builder/blob/main/standard/OKF-STANDARD.md, title: "OKF standard §4.1: Domain Profile" }
 ---
@@ -150,7 +164,7 @@ sources:
 
 The knowledge of the OKF-COCCE specification repository, described in COCCE's own vocabulary: the categories it works in, its object types, the capabilities an agent may exercise here, the integrations and connections that can perform them, and the policies and playbook that govern the work. `base/` is organised by type. The profile extends no shared profile: the built-in Domain Profile is its only other layer[^domain-profile].
 
-The types and fields are those of the COCCE 1.0 draft, with the changes [DEC-0001](/base/decisions/DEC-0001-cocce-as-a-domain-profile.md) proposes so they pass this standard's lint[^dec-0001].
+The types and fields are those of the COCCE 1.0 draft, with the changes of [DEC-0001](/base/decisions/DEC-0001-cocce-as-a-domain-profile.md) so they pass this standard's lint[^dec-0001], and the fields [DEC-0002](/base/decisions/DEC-0002-follow-unified-api-drift.md) adds after Unified.to's November 2026 API[^dec-0002].
 
 # Types
 
@@ -169,11 +183,14 @@ A category is the namespace every other COCCE identifier starts with[^cocce-spec
 - `category`, `object`, `object_type`: required; `object_type` is `<category>_<object>`.
 - `capabilities`, `integrations`: the identifiers of what acts on it and what serves it.
 - `schema_ref`: where its canonical schema lives. The concept describes the type and never replaces that schema.
+- `states`: the states an object of the type can be in. An object's present state is read through the connection and is not stored.
+- `holds_secrets`: whether objects of the type carry secret material.
 
 ## Object
 
 - `category`, `object`, `object_type`, `object_id`: required; `object_id` is the thing's identifier in its own system.
 - `operational_status`: whether it can be used now.
+- `is_secret`: whether the object is itself a secret. The concept then holds a reference and never the value.
 
 ## Capability
 
@@ -183,7 +200,10 @@ A capability describes a possible action and is never proof that an agent may pe
 - `access`: `read`, `write`, `execute`, `admin`, `secret`, `approval` or `unknown`.
 - `mutates_state`: `true`, `false` or `unknown`.
 - `requires_approval`, `allowed_connections`, `required_events`: what must hold before and after the action.
+- `valid_in_states`: the states of the object in which the action may be performed.
+- `incurs_cost`: `true`, `false` or `unknown`.
 - Rule `mutating-capability-states-access-and-approval`: a capability that mutates state names its access class and says whether it needs approval.
+- Rule `costly-capability-states-approval`: a capability that spends money says whether it needs approval.
 
 ## Integration
 
@@ -196,6 +216,8 @@ A capability describes a possible action and is never proof that an agent may pe
 - `connection_kind`, `auth_model`, `environment`, `principal`: how and as whom it acts.
 - `operational_status`, `health`: whether an agent may select it now.
 - `secret_refs`: references to secrets by name, never their values. The profile declares the key `token`; a connection may name others.
+- `secrets_manager`: the integration that keeps those secrets.
+- `last_unhealthy_code`: why the connection was last unhealthy.
 
 ## Event
 
@@ -204,6 +226,10 @@ An `Event` is a `Knowledge Fragment`, so it lives in `fragments/`, is named `YYY
 - `occurred_at`, `participants`, `origin`: the fragment's own fields hold the draft's `timestamp`, `actor` and the place the action ran.
 - `event_type`, `event_id`, `category`, `object_type`, `event_status`: required.
 - `capability`, `connection_id`, `related`: what the event is evidence for.
+
+## Mappings
+
+`external_mappings` on a Category, ObjectType, Capability or Integration names the same thing in another taxonomy. The profile declares the key `unified`, the Unified.to identifier; a bundle may name others.
 
 # Families
 
@@ -214,5 +240,6 @@ Each COCCE directory holds only its own type, so an agent that opens `base/capab
 Before acting, an agent answers five questions: what category the task is in, what object it touches, what capability is requested, which connection can perform it and what event to log[^cocce-spec]. The mapped questions are answered from the frontmatter of `Capability` and `Connection`; a concept without the field is the gap.
 
 [^dec-0001]: DEC-0001, decisions 2 to 5.
+[^dec-0002]: DEC-0002, decisions 4 and 6 to 10.
 [^cocce-spec]: COCCE v0.1, `spec/cocce.md`.
 [^domain-profile]: OKF standard §4.1.

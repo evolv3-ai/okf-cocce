@@ -30,3 +30,4 @@ Agents acting in repositories and systems need to know, before they act, what do
 * [Policies](/base/policies/index.md)
 * [Playbooks](/base/playbooks/index.md)
 * [References](/base/references/index.md)
+* [Questions](/base/questions/index.md)
