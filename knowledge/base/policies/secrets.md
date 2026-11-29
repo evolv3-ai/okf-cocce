@@ -6,7 +6,7 @@ tags: [cocce, policy, secrets]
 status: draft
 generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T21:05:00Z }
 sources:
-  - { id: original, resource: https://github.com/evolv3-ai/okf-cocce/blob/main/okf/policies/secrets.md, title: "okf/policies/secrets.md" }
+  - { id: original, resource: https://github.com/evolv3-ai/okf-cocce/blob/a90a135bcf93589457a3c6c3f3b3ab1fad47c694/okf/policies/secrets.md, title: "okf/policies/secrets.md" }
 ---
 
 # Scope

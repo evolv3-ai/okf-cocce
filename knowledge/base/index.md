@@ -2,7 +2,7 @@
 
 # Domain Profile
 
-* [COCCE Domain Profile](profile.md) - The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, two safety rules and the questions an agent answers before it acts. _(draft)_
+* [COCCE Domain Profile](profile.md) - The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, three safety rules and the questions an agent answers before it acts. _(draft)_
 
 # Subdirectories
 

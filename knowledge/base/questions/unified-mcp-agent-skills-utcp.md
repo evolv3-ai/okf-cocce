@@ -5,9 +5,10 @@ description: Whether the three agent-facing offerings in Unified.to's documentat
 tags: [question, cocce, unified, mcp]
 status: draft
 owner: human:evolv3ai
-question_status: open
+question_status: answered
+answered_by: /base/decisions/DEC-0004-destructive-and-idempotent-capabilities.md
 asked_in: /fragments/2026-11-29-unified-api-drift.md
-generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T22:20:00Z }
+generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T22:09:34Z }
 sources:
   - { id: fragment, resource: /fragments/2026-11-29-unified-api-drift.md, title: "Fragment: Unified.to API drift since the June 2026 analysis" }
 ---
@@ -25,5 +26,9 @@ COCCE maps an MCP tool to a capability and an MCP call to an event. If Unified.t
 - Unified.to's documentation menu lists an MCP server, Agent Skills and UTCP[^fragment].
 - None of the three has a path in the OpenAPI document, and none was read[^fragment].
 - `ApiCall.type` includes `mcp`, as it did in June[^fragment].
+
+# Answer
+
+A capability gains `destructive` and `idempotent`, for two of the hints the MCP server sets on every tool, and nothing else changes: [DEC-0004](/base/decisions/DEC-0004-destructive-and-idempotent-capabilities.md). What was read is in [Unified.to MCP server, Agent Skills and UTCP](/base/references/unified-agent-surfaces.md).
 
 [^fragment]: Unified.to API drift since the June 2026 analysis, Outside the OpenAPI document and Core objects.

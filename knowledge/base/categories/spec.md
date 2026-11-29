@@ -9,7 +9,7 @@ tags: [cocce, category]
 status: draft
 generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T21:05:00Z }
 sources:
-  - { id: original, resource: https://github.com/evolv3-ai/okf-cocce/blob/main/okf/categories/specification.md, title: "okf/categories/specification.md" }
+  - { id: original, resource: https://github.com/evolv3-ai/okf-cocce/blob/a90a135bcf93589457a3c6c3f3b3ab1fad47c694/okf/categories/specification.md, title: "okf/categories/specification.md" }
 ---
 
 This category covers normative documents, examples, validation tools and repository publication[^original].

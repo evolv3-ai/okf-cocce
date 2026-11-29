@@ -1,7 +1,7 @@
 ---
 type: Domain Profile
 title: COCCE Domain Profile
-description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, two safety rules and the questions an agent answers before it acts.
+description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, three safety rules and the questions an agent answers before it acts.
 tags: [profile, taxonomy, cocce]
 status: draft
 extends: []
@@ -67,6 +67,8 @@ types:
       policies: { type: list, of: path, level: warn, note: The policies that govern it }
       valid_in_states: { type: list, of: string, level: warn, note: "The states of the object in which the action may be performed; absent means any" }
       incurs_cost: { type: enum, values: [true, false, unknown], level: warn, note: Whether performing it spends money }
+      destructive: { type: enum, values: [true, false, unknown], level: warn, note: Whether its effect is hard to reverse }
+      idempotent: { type: enum, values: [true, false, unknown], level: warn, note: Whether performing it again with the same inputs changes nothing more }
       external_mappings: { type: map, keys: { unified: { type: string, note: "The Unified.to identifier it corresponds to" } }, level: warn, note: "The identifier of the same thing in another taxonomy; a bundle may name other keys" }
   Integration:
     directory: /base/integrations/
@@ -142,6 +144,7 @@ by_type: {}
 rules:
   - { name: mutating-capability-states-access-and-approval, when: { type: Capability, mutates_state: true }, require: [access, requires_approval], level: warn }
   - { name: costly-capability-states-approval, when: { type: Capability, incurs_cost: true }, require: [requires_approval], level: warn }
+  - { name: destructive-capability-states-approval, when: { type: Capability, destructive: true }, require: [requires_approval], level: warn }
 validator: []
 questions:
   - { question: "What category is this task in?", field: Capability.category }
@@ -149,14 +152,16 @@ questions:
   - { question: "What kind of access does the action need?", field: Capability.access }
   - { question: "Must someone approve the action first?", field: Capability.requires_approval }
   - { question: "Does the action spend money?", field: Capability.incurs_cost }
+  - { question: "Is the action hard to reverse?", field: Capability.destructive }
   - { question: "Which capabilities does each connection grant?", field: Connection.permissions }
   - { question: "What evidence must be logged for the action?", field: Capability.required_events }
 aliases: {}
-generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T22:50:00Z }
+generated: { by: okf-builder/claude-fable-5-2, at: 2026-11-29T22:17:35Z }
 sources:
   - { id: dec-0001, resource: /base/decisions/DEC-0001-cocce-as-a-domain-profile.md, title: "DEC-0001: COCCE is a Domain Profile on the knowledge/3.0 standard" }
   - { id: dec-0002, resource: /base/decisions/DEC-0002-follow-unified-api-drift.md, title: "DEC-0002: COCCE follows Unified.to's November 2026 API" }
-  - { id: cocce-spec, resource: https://github.com/evolv3-ai/okf-cocce/blob/main/spec/cocce.md, title: "COCCE v0.1" }
+  - { id: dec-0004, resource: /base/decisions/DEC-0004-destructive-and-idempotent-capabilities.md, title: "DEC-0004: A capability says when it is destructive and when it is idempotent" }
+  - { id: cocce-spec, resource: https://github.com/evolv3-ai/okf-cocce/blob/a90a135bcf93589457a3c6c3f3b3ab1fad47c694/spec/cocce.md, title: "COCCE v0.1" }
   - { id: domain-profile, resource: https://github.com/jisequilla/j3r3-okf-builder/blob/main/standard/OKF-STANDARD.md, title: "OKF standard §4.1: Domain Profile" }
 ---
 
@@ -164,7 +169,7 @@ sources:
 
 The knowledge of the OKF-COCCE specification repository, described in COCCE's own vocabulary: the categories it works in, its object types, the capabilities an agent may exercise here, the integrations and connections that can perform them, and the policies and playbook that govern the work. `base/` is organised by type. The profile extends no shared profile: the built-in Domain Profile is its only other layer[^domain-profile].
 
-The types and fields are those of the COCCE 1.0 draft, with the changes of [DEC-0001](/base/decisions/DEC-0001-cocce-as-a-domain-profile.md) so they pass this standard's lint[^dec-0001], and the fields [DEC-0002](/base/decisions/DEC-0002-follow-unified-api-drift.md) adds after Unified.to's November 2026 API[^dec-0002].
+The types and fields are those of the COCCE 1.0 draft, with the changes of [DEC-0001](/base/decisions/DEC-0001-cocce-as-a-domain-profile.md) so they pass this standard's lint[^dec-0001], the fields [DEC-0002](/base/decisions/DEC-0002-follow-unified-api-drift.md) adds after Unified.to's November 2026 API[^dec-0002], and the two [DEC-0004](/base/decisions/DEC-0004-destructive-and-idempotent-capabilities.md) adds for the hints of an MCP tool[^dec-0004].
 
 # Types
 
@@ -202,8 +207,11 @@ A capability describes a possible action and is never proof that an agent may pe
 - `requires_approval`, `allowed_connections`, `required_events`: what must hold before and after the action.
 - `valid_in_states`: the states of the object in which the action may be performed.
 - `incurs_cost`: `true`, `false` or `unknown`.
+- `destructive`: `true`, `false` or `unknown`; whether its effect is hard to reverse.
+- `idempotent`: `true`, `false` or `unknown`; whether performing it again with the same inputs changes nothing more.
 - Rule `mutating-capability-states-access-and-approval`: a capability that mutates state names its access class and says whether it needs approval.
 - Rule `costly-capability-states-approval`: a capability that spends money says whether it needs approval.
+- Rule `destructive-capability-states-approval`: a capability whose effect is hard to reverse says whether it needs approval.
 
 ## Integration
 
@@ -241,5 +249,6 @@ Before acting, an agent answers five questions: what category the task is in, wh
 
 [^dec-0001]: DEC-0001, decisions 2 to 5.
 [^dec-0002]: DEC-0002, decisions 4 and 6 to 10.
+[^dec-0004]: DEC-0004, decisions 1 to 3.
 [^cocce-spec]: COCCE v0.1, `spec/cocce.md`.
 [^domain-profile]: OKF standard §4.1.
