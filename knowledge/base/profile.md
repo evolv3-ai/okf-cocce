@@ -1,7 +1,7 @@
 ---
 type: Domain Profile
 title: COCCE Domain Profile
-description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, three safety rules and the questions an agent answers before it acts.
+description: The COCCE vocabulary as a Domain Profile on top of the built-in one; seven local types (Category, ObjectType, Object, Capability, Integration, Connection, Event), their fields and allowed values, one family per directory, three safety rules, the validator of what lint cannot check and the questions an agent answers before it acts.
 tags: [profile, taxonomy, cocce]
 status: draft
 extends: []
@@ -145,7 +145,8 @@ rules:
   - { name: mutating-capability-states-access-and-approval, when: { type: Capability, mutates_state: true }, require: [access, requires_approval], level: warn }
   - { name: costly-capability-states-approval, when: { type: Capability, incurs_cost: true }, require: [requires_approval], level: warn }
   - { name: destructive-capability-states-approval, when: { type: Capability, destructive: true }, require: [requires_approval], level: warn }
-validator: []
+validator:
+  - { name: cocce-references, types: [Category, ObjectType, Object, Capability, Integration, Connection, Event], command: "python3 ../tools/validate-okf-cocce.py --strict" }
 questions:
   - { question: "What category is this task in?", field: Capability.category }
   - { question: "What object type is being touched?", field: Capability.object_type }
@@ -243,11 +244,23 @@ An `Event` is a `Knowledge Fragment`, so it lives in `fragments/`, is named `YYY
 
 Each COCCE directory holds only its own type, so an agent that opens `base/capabilities/` reads capabilities and nothing else. `/base/objects/` holds both `ObjectType` and `Object`.
 
+# Validator
+
+Lint checks each concept on its own. The validator `cocce-references` checks the concepts against each other, and lint runs it only with `--run-validators`[^domain-profile]. It is [`tools/validate-okf-cocce.py`](https://github.com/evolv3-ai/okf-cocce/blob/main/tools/validate-okf-cocce.py), and the command reaches it from the bundle root.
+
+- Each identifier in `objects`, `capabilities`, `permissions`, `allowed_connections`, `supported_by` and the other reference fields names a concept of the bundle.
+- `object_type` is `<category>_<object>`, `capability` is `<object_type>_<action>`, and `id` repeats the identifier.
+- The file of a category, object type, capability or connection is its identifier in kebab-case.
+- No two concepts define one identifier.
+- A capability's `valid_in_states` are among the `states` of its object type.
+
+An identifier that names no concept is a warning, and the command passes `--strict`, so in this bundle it fails the run[^dec-0001].
+
 # Questions
 
 Before acting, an agent answers five questions: what category the task is in, what object it touches, what capability is requested, which connection can perform it and what event to log[^cocce-spec]. The mapped questions are answered from the frontmatter of `Capability` and `Connection`; a concept without the field is the gap.
 
-[^dec-0001]: DEC-0001, decisions 2 to 5.
+[^dec-0001]: DEC-0001, decisions 2 to 5 and Consequences.
 [^dec-0002]: DEC-0002, decisions 4 and 6 to 10.
 [^dec-0004]: DEC-0004, decisions 1 to 3.
 [^cocce-spec]: COCCE v0.1, `spec/cocce.md`.
