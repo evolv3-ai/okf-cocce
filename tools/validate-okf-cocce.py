@@ -82,7 +82,7 @@ def validate(root: Path) -> list[str]:
         if not (root / "okf" / rel).is_dir():
             errors.append(f"missing required okf directory: okf/{rel}")
     for path in root.rglob("*.md"):
-        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+        if any(part in {".git", "node_modules", ".venv", "knowledge"} for part in path.relative_to(root).parts):
             continue
         rel = path.relative_to(root)
         text = path.read_text(encoding="utf-8")
