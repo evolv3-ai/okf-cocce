@@ -1,30 +1,45 @@
-# OKF-COCCE v0.1 Specification
+# OKF-COCCE specification
 
-This directory is the canonical source for OKF-COCCE v0.1.
+Version: 0.2.0
 
-OKF-COCCE combines:
+OKF-COCCE is an operational vocabulary on top of the Open Knowledge Format (OKF). It tells an agent what it may act on, through which connection, and what evidence to log.
 
-- [OKF](okf.md), the base knowledge-bundle format.
-- [COCCE](cocce.md), the operational model layered on top of OKF.
-- [Conformance](conformance.md), required, recommended, and optional behavior.
-- [Versioning](versioning.md), compatibility and release rules.
+```text
+category -> object -> capability -> connection -> event
+```
 
-## Status
+## Where the specification lives
 
-Version: `v0.1`
+The checked form of COCCE is its Domain Profile, [`knowledge/base/profile.md`](../knowledge/base/profile.md). It declares every type, field, allowed value and rule, and `okf-lint` enforces it. These pages explain the profile and do not repeat it. Where a page and the profile differ, the profile is right.
 
-License: MIT
+| Page | What it covers |
+|---|---|
+| [OKF](okf.md) | The base format and the standard this repository follows |
+| [COCCE](cocce.md) | The model, the seven types, identifiers and the safety fields |
+| [Actions](actions.md) | The standard action vocabulary |
+| [Conformance](conformance.md) | What a bundle and an agent must do, and how to adopt COCCE |
+| [Versioning](versioning.md) | How COCCE changes, and what changed since v0.1 |
 
-## Core rule
+Each choice in the profile has a decision that explains it, under [`knowledge/base/decisions/`](../knowledge/base/decisions/index.md).
 
-COCCE is not a replacement for OKF. Every COCCE concept is an OKF concept. OKF defines the portable document format; COCCE defines a conventional vocabulary that agents can use to plan, authorize, execute, and log work.
+## Before acting
 
-## Agent pre-action questions
+An agent answers five questions from the bundle before it acts:
 
-Before acting, an agent SHOULD answer:
+1. What category is the task in?
+2. What object does it touch?
+3. What capability is requested?
+4. Which connection can perform it?
+5. What event must be logged?
 
-1. What category/domain is this task in?
-2. What object/resource is being touched?
-3. What capability/action is allowed or requested?
-4. What connection/tool/binding/approval path can perform it?
-5. What event/evidence should be logged?
+A question the bundle cannot answer is a gap. The agent reports the gap and does not guess.
+
+## Credits
+
+- **OKF** is the Open Knowledge Format, published by Google under the Apache-2.0 license. This repository does not copy it: see [OKF](okf.md).
+- **The COCCE model** follows the design of [Unified.to](https://unified.to)'s API: an integration category, its objects, a read or write permission on each object, a connection as one authentication of an integration, and a log of API calls and webhooks. COCCE's `compute` and `genai` categories use Unified.to's object names. COCCE is not affiliated with Unified.to.
+- The bundle follows the knowledge/3.0 standard of [okf-builder](https://github.com/jisequilla/j3r3-okf-builder), whose `okf-lint` checks it.
+
+## License
+
+MIT, for this repository's own text and code.

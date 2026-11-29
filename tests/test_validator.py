@@ -245,6 +245,11 @@ class CommandLineTests(BundleCase):
         self.assertEqual(code, 2)
 
 
+EXAMPLE = ROOT / "examples" / "compute" / "knowledge"
+# what a copy of the profile shares with the original: everything lint enforces
+PROFILE_KEYS = ["extends", "types", "families", "forbidden", "fixed", "by_type", "rules", "questions", "aliases"]
+
+
 def profile_of(bundle):
     return validator.read_frontmatter(bundle / "base" / "profile.md")
 
@@ -253,10 +258,28 @@ class RepositoryTests(unittest.TestCase):
     def test_the_bundle_of_this_repository_has_no_finding(self):
         self.assertEqual(validator.validate(ROOT / "knowledge"), [])
 
-    def test_the_profile_declares_the_validator_by_its_path_from_the_bundle_root(self):
-        commands = [v["command"] for v in profile_of(ROOT / "knowledge")["validator"]]
-        self.assertEqual(commands, ["python3 ../tools/validate-okf-cocce.py --strict"])
-        self.assertTrue((ROOT / "knowledge" / "../tools/validate-okf-cocce.py").is_file())
+    def test_the_compute_example_has_no_finding(self):
+        self.assertEqual(validator.validate(EXAMPLE), [])
+
+    def test_the_compute_example_uses_the_twelve_compute_object_types(self):
+        types = {c.fields["object_type"] for c in validator.read_concepts(EXAMPLE) if c.type == "ObjectType"}
+        self.assertEqual(types, {"compute_" + o for o in (
+            "instance template gputype region volume snapshot usage key service deployment domain envvar").split()})
+
+    def test_each_profile_declares_the_validator_by_its_path_from_the_bundle_root(self):
+        for bundle, path in [(ROOT / "knowledge", "../tools"), (EXAMPLE, "../../../tools")]:
+            with self.subTest(bundle=bundle.relative_to(ROOT).as_posix()):
+                commands = [v["command"] for v in profile_of(bundle)["validator"]]
+                self.assertEqual(commands, [f"python3 {path}/validate-okf-cocce.py --strict"])
+                self.assertTrue((bundle / path / "validate-okf-cocce.py").is_file())
+
+    def test_the_example_profile_is_a_copy_of_the_cocce_profile(self):
+        original, copy = profile_of(ROOT / "knowledge"), profile_of(EXAMPLE)
+        for key in PROFILE_KEYS:
+            with self.subTest(key=key):
+                self.assertEqual(copy[key], original[key])
+        strip = lambda vs: [{k: v for k, v in x.items() if k != "command"} for x in vs]
+        self.assertEqual(strip(copy["validator"]), strip(original["validator"]))
 
     def test_the_validator_reports_every_field_the_profile_declares_as_a_reference(self):
         """A reference field added to the profile is added to the validator too."""

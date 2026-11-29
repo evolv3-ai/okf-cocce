@@ -1,37 +1,43 @@
 # Conformance
 
-## Required
+## A bundle
 
-An OKF-COCCE v0.1 repository MUST:
+A bundle conforms to OKF-COCCE when both checks pass on it:
 
-- Include `README.md`, `LICENSE`, `AGENTS.md`, and `spec/index.md`.
-- Define OKF as the base format and COCCE as a layer on top of OKF.
-- Keep concept documents as Markdown with YAML frontmatter.
-- Include a non-empty `type` field in every concept document.
-- Never store secret values in connection documents.
+1. **`okf-lint --strict`**, with the COCCE Domain Profile in force at `base/profile.md`: no error and no warning. Lint checks each concept on its own: required fields, allowed values, field types, the directory of each type, the three safety rules, and that no file holds a credential.
+2. **The validator**, `tools/validate-okf-cocce.py --strict`. It checks the concepts against each other.
 
-A COCCE-aware agent MUST:
+| Code | Level | The validator reports |
+|---|---|---|
+| `COCCE_UNRESOLVED` | warning | An identifier that names no concept of the bundle |
+| `COCCE_NOT_A_LIST` | warning | A list field that holds a single value |
+| `COCCE_NAMING` | error | An identifier outside the grammar, or an `id` that differs from it |
+| `COCCE_FILE_NAME` | error | A file not named after its identifier in kebab-case |
+| `COCCE_DUPLICATE` | error | One identifier defined by two concepts |
+| `COCCE_STATE` | error | A capability valid in a state its object type does not list |
 
-- Parse frontmatter for concepts it uses.
-- Tolerate unknown fields and unknown type values.
-- Treat capabilities as descriptions, not authorization grants.
-- Check connection and policy context before mutating external systems.
+Without `--strict` a warning does not fail the run. A bundle still being written can name a concept before the concept exists; a published one cannot.
 
-## Recommended
+`okf-lint --run-validators` runs both checks at once, since the profile declares the validator.
 
-Repositories SHOULD:
+## An agent
 
-- Store the primary OKF bundle in `okf/`.
-- Include `okf/index.md`, `okf/log.md`, and `okf/cocce.md`.
-- Use directories for categories, objects, capabilities, integrations, connections, events, policies, playbooks, and references.
-- Provide examples and validation tooling.
-- Log material agent or automation activity as events.
+An agent that uses a COCCE bundle:
 
-## Optional
+- MUST treat a capability as a description and never as a grant.
+- MUST check that the connection it selects lists the capability in `permissions`.
+- MUST ask for approval when the capability states `requires_approval: true` or the connection lists it in `requires_approval_for`.
+- MUST read an object's present state through the connection and act only in one of the capability's `valid_in_states`.
+- MUST treat an `access` of `unknown` as restricted.
+- MUST NOT write a secret value into the bundle or into an event.
+- SHOULD log the events the capability lists in `required_events`.
+- SHOULD report what the bundle does not say instead of guessing.
 
-Repositories MAY:
+## Adopting COCCE in another repository
 
-- Use additional COCCE-compatible concept types.
-- Generate indexes from concepts.
-- Mirror external references under `okf/references/`.
-- Use stricter local validation than the base OKF conformance model.
+1. Create a knowledge/3.0 bundle with okf-builder's `okf-init`.
+2. Copy [`knowledge/base/profile.md`](../knowledge/base/profile.md) to the bundle's `base/profile.md`. Lint reads a Domain Profile only from the bundle's own repository, never from a URL.
+3. Copy [`tools/validate-okf-cocce.py`](../tools/validate-okf-cocce.py), and set the validator's `command` in the copied profile to the path from the bundle root to it.
+4. Write the categories, object types, capabilities, integrations and connections the repository works with.
+
+The [compute example](../examples/compute/knowledge/index.md) is a bundle set up this way.
