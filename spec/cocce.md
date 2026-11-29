@@ -1,76 +1,76 @@
-# COCCE v0.1
+# COCCE
 
-COCCE is the OKF-compatible operational layer for agents and automation.
+COCCE describes work an agent may do as five linked notions: a **category** of work, an **object** in it, a **capability** on that object, a **connection** that can perform the capability, and an **event** that records what happened.
 
-```text
-category -> object -> capability -> connection -> event
-```
+A bundle that describes them grants nothing. Permission still comes from the tools, hosts, approval systems and people around the agent. The bundle tells the agent what to check and whom to ask.
 
-COCCE uses OKF documents and frontmatter. It does not grant permission by itself. Runtime authorization still belongs to tools, hosts, policy engines, approval systems, and users.
+Every type, field, allowed value and rule below is declared in the [COCCE Domain Profile](../knowledge/base/profile.md), which is the checked form.
 
-## Category
+## The seven types
 
-A `Category` is the domain or control-plane namespace for work. Examples: `repo`, `ci`, `infra`, `mcp`, `security`, `knowledge`.
+| Type | Lives in | Identified by | What it is |
+|---|---|---|---|
+| `Category` | `base/categories/` | `category` | A domain of work, such as `repo` or `compute` |
+| `ObjectType` | `base/objects/` | `object_type` | A class of thing an agent reads or changes |
+| `Object` | `base/objects/` | `object_id` | One specific thing of an object type |
+| `Capability` | `base/capabilities/` | `capability` | An action on an object type |
+| `Integration` | `base/integrations/` | `integration_type` | A provider, tool or runtime, apart from any credential |
+| `Connection` | `base/connections/` | `connection_id` | One bounded, authenticated way to use an integration |
+| `Event` | `fragments/` | `event_id` | The record of one action attempted, denied, completed or observed |
 
-Category identifiers SHOULD be stable lower snake case.
+Policies, playbooks and references are the standard's own types, used as they are.
 
-## Object
+## Identifiers
 
-An `ObjectType` defines a class of thing, such as `repo_repository`, `repo_pull_request`, or `infra_deployment`. An `Object` describes a specific instance.
+- A category is lower snake case: `compute`.
+- An object type is `<category>_<object>`: `compute_instance`.
+- A capability is `<category>_<object>_<action>`: `compute_instance_stop`. The action comes from the [action vocabulary](actions.md) where one fits.
+- A file is named after its identifier, with each underscore written as a hyphen: `compute-instance-stop.md`.
+- Concepts refer to each other by identifier (`capabilities`, `permissions`, `allowed_connections`), and to policies and documents by bundle path.
 
-Object type identifiers SHOULD follow:
+The validator checks the grammar and that each identifier names a concept. See [Conformance](conformance.md).
 
-```text
-<category>_<object>
-```
+## What a capability states
 
-## Capability
+A capability says what an agent must know before it performs the action.
 
-A `Capability` is an action that can be performed against an object type or object.
+| Field | It answers |
+|---|---|
+| `access` | What kind of access the action needs: `read`, `write`, `execute`, `admin`, `secret`, `approval` or `unknown` |
+| `mutates_state` | Whether it changes durable state |
+| `requires_approval` | Whether a person or a policy must approve it first |
+| `destructive` | Whether its effect is hard to reverse |
+| `idempotent` | Whether performing it again with the same inputs changes nothing more |
+| `incurs_cost` | Whether it spends money |
+| `valid_in_states` | The states of the object in which it may be performed |
+| `allowed_connections` | Which connections may perform it |
+| `required_events` | What evidence to log |
 
-Capability identifiers SHOULD follow:
+Three rules hold. A capability that mutates state names its `access` and states `requires_approval`. A capability that spends money states `requires_approval`. A destructive capability states `requires_approval`. An `access` of `unknown` is treated as restricted.
 
-```text
-<category>_<object>_<action>
-```
+## States
 
-A capability describes a possible action. It MUST NOT be treated as proof that an agent is authorized.
+An object type lists the `states` an object of it can be in. A capability lists the states it is valid in. The present state of an object is never stored in the bundle: the agent reads it through the connection when it acts.
 
-## Connection
+## Connections and secrets
 
-A `Connection` is a bounded way to use an integration, tool, runtime, service account, MCP server, local shell, or human approval path.
+A connection lists the capabilities it grants in `permissions`, and those that need approval on it in `requires_approval_for`. The same capability can need approval in production and none in development.
 
-Connection documents MUST NOT contain secret values. They MAY contain secret references such as vault paths, environment variable names, key IDs, or approval procedures.
+A bundle never holds a secret value. A connection names its secrets in `secret_refs` and the integration that keeps them in `secrets_manager`. An object type whose objects carry secret material is marked `holds_secrets`, and a capability that handles the value is of access class `secret`.
 
-## Event
+## Events
 
-An `Event` records an attempted, denied, completed, or observed action. Events SHOULD be append-only and SHOULD link to relevant categories, objects, capabilities, connections, policies, logs, or pull requests.
+An event is a Knowledge Fragment of type `Event`. It lives in `fragments/`, is named `YYYY-MM-DD-slug.md` and is not changed after capture. It names the capability, the connection and how the action ended (`event_status`), and it holds no secret and no raw payload.
 
-## Required COCCE concept types
+## Reference categories
 
-COCCE-compatible bundles SHOULD use these OKF `type` values when applicable:
+A bundle declares the categories it works in. Two categories have shared names, taken from Unified.to's API, so that bundles agree:
 
-- `Category`
-- `ObjectType`
-- `Object`
-- `Capability`
-- `Integration`
-- `Connection`
-- `Event`
-- `Policy`
-- `Playbook`
-- `Reference`
+- `compute`, for infrastructure: twelve object types from `compute_instance` to `compute_envvar`. The [compute example](../examples/compute/knowledge/index.md) uses all twelve.
+- `genai`, for agents, skills and memories: `genai_agent`, `genai_skill` and `genai_memory`.
 
-## Pre-action checklist
+A concept names its counterpart in another taxonomy in `external_mappings`, such as `unified: compute_instance_write`.
 
-Before acting, agents SHOULD answer:
+## Tools
 
-1. What category/domain is this task in?
-2. What object/resource is being touched?
-3. What capability/action is allowed or requested?
-4. What connection/tool/binding/approval path can perform it?
-5. What event/evidence should be logged?
-
-## Discovery
-
-Agents SHOULD read repository entrypoints first, then the OKF bundle index, local COCCE profile, category index, object index, capability index, connection index, policy index, and relevant playbooks.
+An MCP or UTCP tool is a capability. The server of one connection is a connection of kind `mcp_server`, and a tool call is an event of type `mcp_call`. The read-only, destructive and idempotent hints of an MCP tool are `mutates_state`, `destructive` and `idempotent`.

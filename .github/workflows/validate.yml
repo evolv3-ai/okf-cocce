@@ -10,8 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # okf-lint lives in okf-builder. The commit is pinned: change it to update lint.
+      - uses: actions/checkout@v4
+        with:
+          repository: evolv3ai/j3r3-okf-builder
+          ref: e27735b1651df0a0d84a6956ec838309ec40dac6
+          path: .okf-builder
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - run: python3 -m unittest discover -s tests
-      - run: python3 tools/validate-okf-cocce.py .
+      - run: python3 -m pip install pyyaml
+      - run: python3 -B -m unittest discover -s tests
+      - name: Lint the bundles and run the validator
+        run: |
+          for bundle in knowledge examples/compute/knowledge; do
+            python3 .okf-builder/plugin/okf-builder/skills/okf-standard/scripts/okf_lint.py "$bundle" --strict --run-validators
+          done
